@@ -123,7 +123,6 @@ in {
         ExecStart = "${cfg.hostPackage}/bin/strata-host";
         Restart = "on-failure";
         RestartSec = 5;
-        WorkingDirectory = cfg.stateDir;
 
         Environment =
           [

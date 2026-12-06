@@ -1,5 +1,4 @@
-{
-  flake ? {},
+flake: {
   config,
   lib,
   pkgs,

@@ -18,7 +18,10 @@ flake: {
 
   defaultHostPackage =
     if lib.hasAttr system flakePackages
-    then flakePackages.${system}.strataHostCli
+    then
+      if cfg.engineSupport
+      then flakePackages.${system}.strataHost
+      else flakePackages.${system}.strataHostCli
     else missing "hostPackage";
 in {
   options.programs.strata = {
@@ -40,10 +43,11 @@ in {
       default = defaultHostPackage;
       defaultText = lib.literalExpression "this flake's strataHostCli";
       description = ''
-        The App Host the service runs, by default without the FHS wrapper.
-        A user service is not a sandbox of its own, so the engine then runs
-        through nix-ld, which `engineSupport` sets up. Point this at
-        `.strataHost` for the FHS root inside the unit anyway.
+        The App Host the service runs. By default this is the flake's
+        `strataHost` with `engineSupport` on: the host enters the flake's FHS
+        root, where the downloaded engine finds the libraries it expects.
+        With `engineSupport` off, or when set explicitly, the bare
+        `strataHostCli` runs instead.
       '';
     };
 
@@ -55,11 +59,11 @@ in {
 
         The engine is a prebuilt binary for a generic Linux: it asks for
         /lib64/ld-linux-x86-64.so.2 and libstdc++, which NixOS does not have.
-        The flake's commands handle this in an FHS root themselves; the
-        service does not, so this enables nix-ld with the libraries the
-        engine needs and puts the NVIDIA driver's library folder on the
-        library path. Turn it off on a machine that already handles prebuilt
-        binaries itself.
+        The flake's commands handle this in an FHS root themselves, so with
+        this on the service runs the host through that same FHS root (which
+        also puts the NVIDIA driver's library folder on the library path).
+        Turn it off on a machine that already handles prebuilt binaries
+        itself.
       '';
     };
 
@@ -107,18 +111,6 @@ in {
   config = lib.mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    programs.nix-ld = lib.mkIf cfg.engineSupport {
-      enable = lib.mkDefault true;
-      libraries = lib.mkDefault (with pkgs; [
-        stdenv.cc.cc.lib
-        zlib
-      ]);
-    };
-
-    home.sessionVariables = lib.mkIf cfg.engineSupport {
-      LD_LIBRARY_PATH = lib.mkAfter "/run/opengl-driver/lib";
-    };
-
     systemd.user.services.strata-host = lib.mkIf cfg.startService {
       Unit = {
         Description = "Strata App Host (local inference API + web UI)";
@@ -140,7 +132,6 @@ in {
             "STRATA_HOME=${toString cfg.stateDir}"
             "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"
           ]
-          ++ lib.optionals cfg.engineSupport ["LD_LIBRARY_PATH=/run/opengl-driver/lib"]
           ++ lib.mapAttrsToList (name: value: "${name}=${value}") cfg.environment;
       };
 

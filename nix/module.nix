@@ -1,5 +1,5 @@
 {
-  flake,
+  flake ? {},
   config,
   lib,
   pkgs,
@@ -10,15 +10,17 @@
   system = pkgs.stdenv.hostPlatform.system;
   flakePackages = flake.packages or {};
 
+  missing = name: throw "programs.strata.${name}: set it explicitly (e.g. from the flake's packages) when importing this module outside a flake";
+
   defaultPackage =
     if lib.hasAttr system flakePackages
     then flakePackages.${system}.strata
-    else throw "programs.strata: no Strata package for ${system}";
+    else missing "package";
 
   defaultHostPackage =
     if lib.hasAttr system flakePackages
     then flakePackages.${system}.strataHostCli
-    else throw "programs.strata: no Strata package for ${system}";
+    else missing "hostPackage";
 in {
   options.programs.strata = {
     enable = lib.mkEnableOption "the Strata App Host (local inference API and web UI)";
@@ -81,8 +83,8 @@ in {
 
     stateDir = lib.mkOption {
       type = lib.types.path;
-      default = "${config.xdg.stateHome}/strata";
-      defaultText = lib.literalExpression "config.xdg.stateHome + \"/strata\"";
+      default = "${config.home.homeDirectory}/.cache/strata";
+      defaultText = lib.literalExpression "config.home.homeDirectory + \"/.cache/strata\"";
       description = ''
         State directory (STRATA_HOME): model library, profiles, serving log.
         Created by the service before it starts.

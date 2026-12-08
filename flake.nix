@@ -13,7 +13,7 @@
     perSystem = {system}: let
       pkgs = nixpkgs.legacyPackages.${system};
       lib = nixpkgs.lib;
-      version = "0.2.28";
+      version = "0.2.29";
 
       pythonEnv = pkgs.python3.withPackages (ps: [
         ps.numpy
